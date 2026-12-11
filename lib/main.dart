@@ -18,8 +18,9 @@ Future<void> main() async {
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
       startLocale: const Locale('en'),
-      child: const ProviderScope(
-        child: MyApp(),
+      child: ProviderScope(
+        retry: (retryCount, error) => null,
+        child: const MyApp(),
       ),
     ),
   );
@@ -38,7 +39,10 @@ class MyApp extends StatelessWidget {
       themeMode: ThemeMode.system,
       locale: context.locale,
       supportedLocales: context.supportedLocales,
-      localizationsDelegates: context.localizationDelegates,
+      localizationsDelegates: [
+        ...GlobalMaterialLocalizations.delegates,
+        ...context.localizationDelegates,
+      ],
     );
   }
 }

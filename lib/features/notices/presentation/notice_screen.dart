@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../core/theme/app_theme.dart';
 import 'notice_controller.dart';
 import 'notice_card.dart';
+import 'notice_skeleton.dart';
 
 class NoticeScreen extends ConsumerStatefulWidget {
   const NoticeScreen({super.key});
@@ -30,7 +31,9 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
     ).length;
 
     final filteredNotices = notices.where((notice) {
-      return !unreadOnly || !notice.isRead;
+      return !unreadOnly ||
+          !notice.isRead ||
+          notice.id == expandedId;
     }).toList();
 
     return Scaffold(
@@ -43,8 +46,48 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
                 : markAllRead,
             child: Text('mark_all_read'.tr()),
           ),
+
+          // Language switch
+          IconButton(
+            tooltip: 'language'.tr(),
+            icon: const Icon(Icons.translate),
+            onPressed: () {
+              if (context.locale.languageCode == 'en') {
+                context.setLocale(const Locale('bn'));
+              } else {
+                context.setLocale(const Locale('en'));
+              }
+            },
+          ),
+
+          // Debug options
+          PopupMenuButton<String>(
+            tooltip: 'debug'.tr(),
+            enabled: !isSaving && !noticeState.isLoading,
+            onSelected: (value) {
+              if (value == 'load') {
+                controller.failNextLoad();
+                controller.refresh();
+              }
+
+              if (value == 'save') {
+                controller.failNextSave();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'load',
+                child: Text('fail_next_load'.tr()),
+              ),
+              PopupMenuItem(
+                value: 'save',
+                child: Text('fail_next_save'.tr()),
+              ),
+            ],
+          ),
         ],
       ),
+
       body: Column(
         children: [
           Padding(
@@ -57,6 +100,7 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
                   onSelected: (_) {
                     setState(() {
                       unreadOnly = false;
+                      expandedId = null;
                     });
                   },
                 ),
@@ -67,34 +111,116 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
                   onSelected: (_) {
                     setState(() {
                       unreadOnly = true;
+                      expandedId = null;
                     });
                   },
                 ),
               ],
             ),
           ),
+
           Expanded(
             child: noticeState.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(),
-              ),
+              skipLoadingOnRefresh: false,
+
+              // Loading state
+              loading: () => const NoticeSkeleton(),
+
+              // Error state
               error: (error, stackTrace) => Center(
-                child: ElevatedButton(
-                  onPressed: controller.refresh,
-                  child: Text('retry'.tr()),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppTheme.spacing),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.cloud_off_outlined,
+                        size: 64,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      const SizedBox(height: AppTheme.spacing),
+                      Text(
+                        'load_error'.tr(),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: AppTheme.smallSpacing),
+                      Text(
+                        'load_error_message'.tr(),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppTheme.spacing),
+                      OutlinedButton(
+                        onPressed: controller.refresh,
+                        child: Text('retry'.tr()),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+
               data: (_) {
+                // Empty state
                 if (filteredNotices.isEmpty) {
-                  return Center(
-                    child: Text(
-                      unreadOnly
-                          ? 'caught_up'.tr()
-                          : 'no_notices'.tr(),
+                  return RefreshIndicator(
+                    onRefresh: controller.refresh,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return ListView(
+                          physics:
+                          const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            SizedBox(
+                              height: constraints.maxHeight,
+                              child: Padding(
+                                padding: const EdgeInsets.all(
+                                  AppTheme.spacing,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment:
+                                  MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      unreadOnly && notices.isNotEmpty
+                                          ? Icons.check_circle_outline
+                                          : Icons.notifications_none,
+                                      size: 64,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                    ),
+                                    const SizedBox(
+                                      height: AppTheme.spacing,
+                                    ),
+                                    Text(
+                                      unreadOnly && notices.isNotEmpty
+                                          ? 'caught_up'.tr()
+                                          : 'no_notices'.tr(),
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge,
+                                    ),
+                                    const SizedBox(
+                                      height: AppTheme.smallSpacing,
+                                    ),
+                                    Text(
+                                      unreadOnly && notices.isNotEmpty
+                                          ? 'caught_up_message'.tr()
+                                          : 'no_notices_message'.tr(),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   );
                 }
 
+                // Notice list
                 return RefreshIndicator(
                   onRefresh: controller.refresh,
                   child: ListView.builder(
@@ -105,6 +231,7 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
                       final notice = filteredNotices[index];
 
                       return NoticeCard(
+                        key: ValueKey(notice.id),
                         notice: notice,
                         isExpanded: expandedId == notice.id,
                         onTap: () => openNotice(
@@ -170,6 +297,7 @@ class _NoticeScreenState extends ConsumerState<NoticeScreen> {
 
     setState(() {
       isSaving = true;
+      expandedId = null;
     });
 
     final success = await ref
