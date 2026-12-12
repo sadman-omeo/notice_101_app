@@ -14,8 +14,8 @@ abstract class Notice with _$Notice {
     @JsonKey(name: 'body_bn') required String bodyBn,
     @JsonKey(name: 'published_at') required String publishedAt,
     @JsonKey(name: 'is_read') required bool isRead,
+    @JsonKey(name: 'attachment_url') String? attachmentUrl,
   }) = _Notice;
 
-  factory Notice.fromJson(Map<String, dynamic> json) =>
-      _$NoticeFromJson(json);
+  factory Notice.fromJson(Map<String, dynamic> json) => _$NoticeFromJson(json);
 }

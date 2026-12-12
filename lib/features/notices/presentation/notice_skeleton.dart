@@ -15,9 +15,7 @@ class NoticeSkeleton extends StatelessWidget {
       itemBuilder: (context, index) {
         return Card(
           elevation: 0,
-          margin: const EdgeInsets.only(
-            bottom: AppTheme.smallSpacing,
-          ),
+          margin: const EdgeInsets.only(bottom: AppTheme.smallSpacing),
           child: Padding(
             padding: const EdgeInsets.all(AppTheme.spacing),
             child: Row(
@@ -41,11 +39,7 @@ class NoticeSkeleton extends StatelessWidget {
                         color: color,
                       ),
                       const SizedBox(height: AppTheme.smallSpacing),
-                      Container(
-                        height: 10,
-                        width: 100,
-                        color: color,
-                      ),
+                      Container(height: 10, width: 100, color: color),
                     ],
                   ),
                 ),

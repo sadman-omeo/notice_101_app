@@ -10,10 +10,11 @@ class NoticeRepositoryImpl implements NoticeRepository {
   @override
   Future<List<Notice>> getNotices() async {
     final response = await api.getNotices();
+
     final List<Notice> notices = [];
 
     for (final item in response['notices']) {
-      notices.add(Notice.fromJson(item));
+      notices.add(Notice.fromJson(Map<String, dynamic>.from(item)));
     }
 
     return notices;
@@ -22,6 +23,11 @@ class NoticeRepositoryImpl implements NoticeRepository {
   @override
   Future<void> markAsRead(String id) async {
     await api.markAsRead(id);
+  }
+
+  @override
+  Future<void> setReadStatus(String id, bool isRead) async {
+    await api.setReadStatus(id, isRead);
   }
 
   @override

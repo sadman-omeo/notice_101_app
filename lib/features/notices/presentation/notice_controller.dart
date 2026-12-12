@@ -15,17 +15,13 @@ class NoticeController extends _$NoticeController {
   }
 
   Future<void> refresh() async {
-    if (_busy || state.isLoading) {
-      return;
-    }
+    if (_busy || state.isLoading) return;
 
     _busy = true;
     state = const AsyncLoading();
 
     try {
-      final notices = await ref
-          .read(noticeRepositoryProvider)
-          .getNotices();
+      final notices = await ref.read(noticeRepositoryProvider).getNotices();
 
       state = AsyncData(notices);
     } catch (error, stackTrace) {
@@ -36,30 +32,39 @@ class NoticeController extends _$NoticeController {
   }
 
   Future<bool> markAsRead(String id) async {
+    return setReadStatus(id, true);
+  }
+
+  Future<bool> setReadStatus(String id, bool isRead) async {
     final oldNotices = state.asData?.value;
 
-    if (_busy || oldNotices == null) {
-      return true;
+    if (_busy || oldNotices == null) return false;
+
+    if (!oldNotices.any((notice) => notice.id == id)) {
+      return false;
     }
 
-    final updatedNotices = <Notice>[];
-
-    for (final notice in oldNotices) {
-      if (notice.id == id && !notice.isRead) {
-        updatedNotices.add(notice.copyWith(isRead: true));
-      } else {
-        updatedNotices.add(notice);
+    final updatedNotices = oldNotices.map((notice) {
+      if (notice.id == id) {
+        return notice.copyWith(isRead: isRead);
       }
-    }
+
+      return notice;
+    }).toList();
 
     _busy = true;
+
+    // Optimistic update
     state = AsyncData(updatedNotices);
 
     try {
-      await ref.read(noticeRepositoryProvider).markAsRead(id);
+      await ref.read(noticeRepositoryProvider).setReadStatus(id, isRead);
+
       return true;
-    } catch (_) {
+    } catch (error) {
+      // Restore the previous state if saving fails.
       state = AsyncData(oldNotices);
+
       return false;
     } finally {
       _busy = false;
@@ -69,24 +74,23 @@ class NoticeController extends _$NoticeController {
   Future<bool> markAllAsRead() async {
     final oldNotices = state.asData?.value;
 
-    if (_busy || oldNotices == null) {
-      return true;
-    }
+    if (_busy || oldNotices == null) return false;
 
-    final updatedNotices = <Notice>[];
-
-    for (final notice in oldNotices) {
-      updatedNotices.add(notice.copyWith(isRead: true));
-    }
+    final updatedNotices = oldNotices.map((notice) {
+      return notice.copyWith(isRead: true);
+    }).toList();
 
     _busy = true;
+
     state = AsyncData(updatedNotices);
 
     try {
       await ref.read(noticeRepositoryProvider).markAllAsRead();
+
       return true;
-    } catch (_) {
+    } catch (error) {
       state = AsyncData(oldNotices);
+
       return false;
     } finally {
       _busy = false;

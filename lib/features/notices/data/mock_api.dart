@@ -9,31 +9,25 @@ class MockApi {
   bool failNextLoad = false;
   bool failNextSave = false;
 
-  final Dio _dio = Dio(
-    BaseOptions(baseUrl: 'https://notice101.example'),
-  );
+  final Dio _dio = Dio(BaseOptions(baseUrl: 'https://notice101.example'));
 
   final List<Map<String, dynamic>> _notices = [];
 
   bool _initialized = false;
 
   MockApi() {
-    _dio.interceptors.add(
-      InterceptorsWrapper(onRequest: _handleRequest),
-    );
+    _dio.interceptors.add(InterceptorsWrapper(onRequest: _handleRequest));
   }
 
   Future<void> _initialize() async {
-    if (_initialized) {
-      return;
-    }
+    if (_initialized) return;
 
-    final jsonString = await rootBundle.loadString(
-      'assets/data/notices.json',
-    );
+    final jsonString = await rootBundle.loadString('assets/data/notices.json');
 
     final data = jsonDecode(jsonString);
+
     final prefs = await SharedPreferences.getInstance();
+
     final readIds = prefs.getStringList('read_notice_ids');
 
     for (final item in data['notices']) {
@@ -43,8 +37,7 @@ class MockApi {
       if (readIds != null) {
         notice['is_read'] = readIds.contains(id);
       } else {
-        notice['is_read'] =
-            prefs.getBool(id) ?? notice['is_read'];
+        notice['is_read'] = prefs.getBool(id) ?? notice['is_read'];
       }
 
       _notices.add(notice);
@@ -54,9 +47,9 @@ class MockApi {
   }
 
   Future<void> _handleRequest(
-      RequestOptions options,
-      RequestInterceptorHandler handler,
-      ) async {
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     try {
       if (options.method == 'GET') {
         await Future.delayed(const Duration(seconds: 5));
@@ -66,9 +59,7 @@ class MockApi {
           throw Exception('Load failed');
         }
       } else {
-        await Future.delayed(
-          const Duration(milliseconds: 500),
-        );
+        await Future.delayed(const Duration(milliseconds: 500));
 
         if (failNextSave) {
           failNextSave = false;
@@ -86,8 +77,7 @@ class MockApi {
 
       Map<String, dynamic> response;
 
-      if (options.method == 'GET' &&
-          options.path == '/notices') {
+      if (options.method == 'GET' && options.path == '/notices') {
         response = _getNoticeData(
           options.queryParameters['filter'] == 'unread',
         );
@@ -95,20 +85,23 @@ class MockApi {
           options.path == '/notices/read-all') {
         response = await _saveReadStatus(markAll: true);
       } else if (options.method == 'POST' &&
-          options.path.startsWith('/notices/') &&
-          options.path.endsWith('/read')) {
-        final id = options.path.split('/')[2];
-        response = await _saveReadStatus(id: id);
+          options.path.startsWith('/notices/')) {
+        final parts = options.path.split('/');
+
+        if (parts.length != 4 || (parts[3] != 'read' && parts[3] != 'unread')) {
+          throw Exception('Invalid request');
+        }
+
+        response = await _saveReadStatus(
+          id: parts[2],
+          isRead: parts[3] == 'read',
+        );
       } else {
         throw Exception('Invalid request');
       }
 
       handler.resolve(
-        Response(
-          requestOptions: options,
-          statusCode: 200,
-          data: response,
-        ),
+        Response(requestOptions: options, statusCode: 200, data: response),
       );
     } catch (error) {
       handler.reject(
@@ -130,17 +123,16 @@ class MockApi {
       }
     }
 
-    return {
-      'server_time': DateTime.now().toIso8601String(),
-      'notices': result,
-    };
+    return {'server_time': DateTime.now().toIso8601String(), 'notices': result};
   }
 
   Future<Map<String, dynamic>> _saveReadStatus({
     String? id,
     bool markAll = false,
+    bool isRead = true,
   }) async {
     final List<String> readIds = [];
+
     int updated = 0;
 
     if (!markAll && !_notices.any((notice) => notice['id'] == id)) {
@@ -148,23 +140,28 @@ class MockApi {
     }
 
     for (final notice in _notices) {
-      final shouldRead = markAll || notice['id'] == id;
+      final oldStatus = notice['is_read'] == true;
 
-      if (notice['is_read'] == true || shouldRead) {
-        readIds.add(notice['id'] as String);
+      bool newStatus = oldStatus;
+
+      if (markAll) {
+        newStatus = true;
+      } else if (notice['id'] == id) {
+        newStatus = isRead;
       }
 
-      if (shouldRead && notice['is_read'] == false) {
+      if (oldStatus != newStatus) {
         updated++;
+      }
+
+      if (newStatus) {
+        readIds.add(notice['id'] as String);
       }
     }
 
     final prefs = await SharedPreferences.getInstance();
 
-    final saved = await prefs.setStringList(
-      'read_notice_ids',
-      readIds,
-    );
+    final saved = await prefs.setStringList('read_notice_ids', readIds);
 
     if (!saved) {
       throw Exception('Save failed');
@@ -178,27 +175,26 @@ class MockApi {
       return {'updated': updated};
     }
 
-    return {
-      'id': id,
-      'is_read': true,
-    };
+    return {'id': id, 'is_read': isRead};
   }
 
-  Future<Map<String, dynamic>> getNotices({
-    bool unreadOnly = false,
-  }) async {
+  Future<Map<String, dynamic>> getNotices({bool unreadOnly = false}) async {
     final response = await _dio.get(
       '/notices',
-      queryParameters: unreadOnly
-          ? {'filter': 'unread'}
-          : null,
+      queryParameters: unreadOnly ? {'filter': 'unread'} : null,
     );
 
     return Map<String, dynamic>.from(response.data);
   }
 
   Future<void> markAsRead(String id) async {
-    await _dio.post('/notices/$id/read');
+    await setReadStatus(id, true);
+  }
+
+  Future<void> setReadStatus(String id, bool isRead) async {
+    final action = isRead ? 'read' : 'unread';
+
+    await _dio.post('/notices/$id/$action');
   }
 
   Future<void> markAllAsRead() async {

@@ -15,6 +15,7 @@ _Notice _$NoticeFromJson(Map<String, dynamic> json) => _Notice(
   bodyBn: json['body_bn'] as String,
   publishedAt: json['published_at'] as String,
   isRead: json['is_read'] as bool,
+  attachmentUrl: json['attachment_url'] as String?,
 );
 
 Map<String, dynamic> _$NoticeToJson(_Notice instance) => <String, dynamic>{
@@ -26,4 +27,5 @@ Map<String, dynamic> _$NoticeToJson(_Notice instance) => <String, dynamic>{
   'body_bn': instance.bodyBn,
   'published_at': instance.publishedAt,
   'is_read': instance.isRead,
+  'attachment_url': instance.attachmentUrl,
 };

@@ -4,9 +4,6 @@ import '../../features/notices/presentation/notice_screen.dart';
 
 final appRouter = GoRouter(
   routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const NoticeScreen(),
-    ),
+    GoRoute(path: '/', builder: (context, state) => const NoticeScreen()),
   ],
 );

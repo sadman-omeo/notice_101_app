@@ -20,8 +20,10 @@ class NoticeCard extends StatelessWidget {
     switch (notice.category) {
       case 'classes':
         return Icons.school_outlined;
+
       case 'exams':
         return Icons.assignment_outlined;
+
       default:
         return Icons.campaign_outlined;
     }
@@ -29,18 +31,17 @@ class NoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final isBangla = context.locale.languageCode == 'bn';
 
+    final title = isBangla ? notice.titleBn : notice.titleEn;
+
+    final body = isBangla ? notice.bodyBn : notice.bodyEn;
+
+    final attachment = notice.attachmentUrl;
+
     return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(
-        bottom: AppTheme.smallSpacing,
-      ),
-      color: notice.isRead
-          ? colors.surface
-          : colors.primaryContainer,
+      color: notice.isRead ? colors.surface : colors.primaryContainer,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radius),
         side: BorderSide(color: colors.outlineVariant),
@@ -56,43 +57,43 @@ class NoticeCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    getCategoryIcon(),
-                    color: colors.primary,
-                    size: 26,
-                  ),
-                  const SizedBox(width: AppTheme.spacing),
+                  Icon(getCategoryIcon(), color: colors.primary, size: 26),
+                  const SizedBox(width: AppTheme.smallSpacing),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isBangla
-                              ? notice.titleBn
-                              : notice.titleEn,
-                          style: theme.textTheme.titleMedium?.copyWith(
+                          title,
+                          style: TextStyle(
+                            fontSize: 16,
                             fontWeight: notice.isRead
                                 ? FontWeight.normal
                                 : FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(height: AppTheme.smallSpacing),
+                        const SizedBox(height: 4),
                         Text(
-                          '${notice.category.tr()} • ${notice.publishedAt.substring(0, 5)}',
-                          style: theme.textTheme.bodySmall,
+                          '${notice.category.tr()} • '
+                          '${notice.publishedAt.substring(0, 5)}',
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
                   if (!notice.isRead)
-                    Text(
-                      'new'.tr(),
-                      style: TextStyle(
-                        color: colors.primary,
-                        fontWeight: FontWeight.bold,
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        right: AppTheme.smallSpacing,
+                      ),
+                      child: Text(
+                        'new'.tr(),
+                        style: TextStyle(
+                          color: colors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                  const SizedBox(width: AppTheme.smallSpacing),
                   Icon(
                     isExpanded
                         ? Icons.keyboard_arrow_up
@@ -102,10 +103,24 @@ class NoticeCard extends StatelessWidget {
               ),
               if (isExpanded) ...[
                 const Divider(),
-                Text(
-                  isBangla ? notice.bodyBn : notice.bodyEn,
-                  style: theme.textTheme.bodyMedium,
-                ),
+
+                Text(body),
+
+                if (attachment != null && attachment.isNotEmpty) ...[
+                  const SizedBox(height: AppTheme.smallSpacing),
+
+                  ActionChip(
+                    avatar: Icon(
+                      Icons.picture_as_pdf_outlined,
+                      size: 18,
+                      color: colors.primary,
+                    ),
+                    label: Text(attachment.split('/').last),
+                    onPressed: () {
+                      // Mock attachment. No file is opened.
+                    },
+                  ),
+                ],
               ],
             ],
           ),

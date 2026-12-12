@@ -1,30 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
-import 'package:notice_101_app/main.dart';
+import 'package:notice_101_app/features/notices/domain/notice.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  const notice = Notice(
+    id: 'n_001',
+    category: 'classes',
+    titleEn: 'Class rescheduled',
+    titleBn: 'ক্লাসের সময় পরিবর্তন',
+    bodyEn: 'Class starts at 5 PM.',
+    bodyBn: 'ক্লাস বিকাল ৫টায় শুরু হবে।',
+    publishedAt: '09:45:00',
+    isRead: false,
+  );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('Notice is initially unread', () {
+    expect(notice.isRead, false);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  test('Notice can be marked as read', () {
+    final updated = notice.copyWith(isRead: true);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(updated.isRead, true);
+    expect(notice.isRead, false);
+  });
+
+  test('Notice can be converted to and from JSON', () {
+    final json = notice.toJson();
+    final result = Notice.fromJson(json);
+
+    expect(result, notice);
   });
 }
